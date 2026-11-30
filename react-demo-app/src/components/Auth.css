@@ -6,6 +6,10 @@
   width: 37.5rem;
 }
 
+.auth-content label {
+  margin-right: 0.5rem;
+}
+
 .auth-buttons > * {
   margin: 0.375rem 0.375rem 0 0;
 }
