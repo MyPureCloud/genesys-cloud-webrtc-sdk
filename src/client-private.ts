@@ -61,8 +61,9 @@ export async function setupStreamingClient (this: GenesysCloudWebrtcSdk): Promis
 
   connectionOptions.useServerSidePings = !!this._config.useServerSidePings;
   connectionOptions.alertableInteractionTypes = this._config.alertableInteractionTypes;
-
   connectionOptions.logFormatters = this._config.logFormatters;
+  connectionOptions.experimentalFeatures = this._config.experimentalFeatures;
+
   this.logger.debug('Streaming client WebSocket connection options', connectionOptions);
   this._hasConnected = false;
 
