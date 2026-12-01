@@ -16,7 +16,7 @@ In progress or missing:
 - Screenshare
 
 ### Authentication
-In order to access the demo app, a Genesys Cloud token is required - after initial authentication, users can be implicitly authenticated and can bypass the manual authentication.
+Pick an environment and log in with Genesys Cloud (OAuth PKCE via `purecloud-platform-client-v2`). The token is saved in local storage per environment, so later visits sign in automatically until you log out or the token expires, at which point the app sends you back through login.
 ### Installation & Local Development
 ```
 cd react-demo-app

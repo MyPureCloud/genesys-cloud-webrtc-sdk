@@ -1,6 +1,6 @@
-import { FormEvent, useState } from 'react';
+import { useState } from 'react';
 import './Auth.css';
-import useAuth from '../hooks/useAuth';
+import useAuth, { getSavedEnv } from '../hooks/useAuth';
 import { GuxButton, GuxRadialLoading } from 'genesys-spark-components-react';
 import Header from './Header';
 import Card from './Card';
@@ -8,22 +8,12 @@ import { useSelector } from 'react-redux';
 import { IAuthState } from '../features/authSlice';
 
 export default function Auth() {
-  const { checkAuthToken, authenticateWithPkce } = useAuth();
+  const { authenticateWithPkce } = useAuth();
   const authLoading = useSelector((state: IAuthState) => state.auth.authLoading);
   const authError = useSelector((state: IAuthState) => state.auth.authError);
-  const [token, setToken] = useState('');
-  const [env, setEnv] = useState('dca');
+  const [env, setEnv] = useState(getSavedEnv() ?? 'dca');
 
-  function authenticate(event: FormEvent): void {
-    event.preventDefault();
-    const auth = {
-      token,
-      env
-    }
-    checkAuthToken(auth);
-  }
-
-  function authenticateWithCode(): void {
+  function logIn(): void {
     authenticateWithPkce(env);
   }
 
@@ -53,22 +43,17 @@ export default function Auth() {
       <Header></Header>
       <Card className={undefined}>
         <div className="auth-content">
-          <form onSubmit={authenticate}>
+          <form>
             <div>
-              <label htmlFor="environments">Env:</label>
-              <select name="environments" id="env-selector" onChange={(e) => setEnv(e.target.value)}>
+              <label htmlFor="env-selector">Environment:</label>
+              <select name="environments" id="env-selector" value={env} onChange={(e) => setEnv(e.target.value)}>
                 <option value="dca">DCA</option>
                 <option value="tca">TCA</option>
                 <option value="pca-us">Prod</option>
               </select>
             </div>
-          <div>
-            <label htmlFor="auth-input">Manual Token: </label>
-            <input type="text" id="auth-input" name="auth-input" onChange={(e) => setToken(e.target.value)}/>
-          </div>
           <div className="auth-buttons">
-            <GuxButton type="submit" onClick={authenticate}>Use Manual Token</GuxButton>
-            <GuxButton type="button" onClick={authenticateWithCode}>Authenticate</GuxButton>
+            <GuxButton type="button" accent="primary" disabled={authLoading} onClick={logIn}>Log in with Genesys Cloud</GuxButton>
           </div>
           {errorMessage()}
           {authSpinner()}
