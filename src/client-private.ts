@@ -82,7 +82,6 @@ export async function setupStreamingClient (this: GenesysCloudWebrtcSdk): Promis
       }
 
       this._hasConnected = true;
-      // refresh turn servers every 6 hours
       this.logger.info('GenesysCloud streaming client ready for use');
       resolve();
     });
