@@ -1,7 +1,7 @@
 import { execSync as Child } from 'child_process';
 import FS from 'fs';
 
-const { fileNames, version, versionDir, majorVersion, majorVersionDir } = require('../webpack.config');
+const { fileNames, version, versionDir, majorVersionDir } = require('../webpack.config');
 const bundleFileNames: string[] = Object.values(fileNames);
 
 function fileReplace (fileName: string, placeholder: string, value: string) {
@@ -54,20 +54,18 @@ FS.readdirSync(versionDir)
   .filter(filename => filename.endsWith('.wasm'))
   .forEach(filename => cdnFilesWithPath.push(`${versionDir}/${filename}`));
 
-/* create our major version folder */
-if (!FS.existsSync(majorVersionDir)) {
-  FS.mkdirSync(majorVersionDir);
-}
+/*
+  mirror everything webpack emitted, not just the named bundles: the cdn bundles load their
+  code-split chunks (e.g. jabra) relative to their own script url, so v<major> needs them too
+*/
+console.log(`Copying ${versionDir} to ${majorVersionDir}`);
+FS.cpSync(versionDir, majorVersionDir, { recursive: true });
 
-/* copy to our major version and root directories */
+/* copy to our root directory */
 cdnFilesWithPath.forEach(fromFile => {
   if (!FS.existsSync(fromFile)) {
     return console.warn(`File did not exist. not able to copy it over: "${fromFile}"`);
   }
-
-  const toMajorVersionFile = fromFile.replace(versionDir, majorVersionDir);
-  console.log(`Copying v${version} file to v${majorVersion}`, { fromFile, __toFile: toMajorVersionFile });
-  Child(`cp ${fromFile} ${toMajorVersionFile}`);
 
   /*
     for backwards compat for apps that load from:
