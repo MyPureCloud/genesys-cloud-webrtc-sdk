@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 * [STREAM-3030](https://inindca.atlassian.net/browse/STREAM-3030) - The React demo app now logs in with the platform SDK's PKCE flow and keeps the token per environment, so later visits sign in automatically. Removed the manual token input.
 
+### Fixed
+* [STREAM-3076](https://inindca.atlassian.net/browse/STREAM-3076) - The CDN's major version folder (e.g. `webrtc-sdk/v14/`) now gets every file the build outputs, not just the main bundles and wasm.
+
 # [v14.5.0](https://github.com/MyPureCloud/genesys-cloud-webrtc-sdk/compare/v14.4.0...v14.5.0)
 ### Added
 * [STREAM-2791](https://inindca.atlassian.net/browse/STREAM-2791) - `startVideoConference()` accepts an optional `recordingConsent` (`consented`, `declined`, `notCollected`, `recordingNotAllowed`), forwarded unchanged to streaming-client on the guest (JWT) video join.
