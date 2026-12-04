@@ -87,6 +87,33 @@ describe('setupStreamingClient', () => {
     }));
   });
 
+  it('should pass experimentalFeatures to streaming-client', async () => {
+    mockSdk._config.experimentalFeatures = { someFeature: true };
+    mockSdk._personDetails = {
+      id: 'abc123',
+      name: 'myUsername',
+      chat: {
+        jabberId: 'myJid'
+      }
+    };
+
+    let connectedCb: () => void;
+    (StreamingClient as any).mockReturnValue({
+      on: (event, cb) => {
+        if (event === 'connected') {
+          connectedCb = cb;
+        }
+      },
+      connect: jest.fn().mockImplementation(() => connectedCb())
+    });
+
+    await setupStreamingClient.call(mockSdk);
+
+    expect(StreamingClient).toHaveBeenCalledWith(expect.objectContaining({
+      experimentalFeatures: { someFeature: true }
+    }));
+  });
+
   it('should call cleanupOrphanedSessions on reconnect', async () => {
     mockSdk._personDetails = {
       id: 'abc123',
