@@ -1,4 +1,4 @@
-import { SimpleMockSdk, MockStream, flushPromises } from '../../test-utils';
+import { SimpleMockSdk, MockStream, MockTrack, flushPromises } from '../../test-utils';
 import { GenesysCloudWebrtcSdk } from '../../../src/client';
 import { SdkAudioProcessor } from '../../../src/audio-processor/audio-processor';
 import { IAudioProcessor } from '../../../src/audio-processor/interface';
@@ -134,6 +134,12 @@ describe('SdkAudioProcessor', () => {
   });
 
   describe('process()', () => {
+    let registerProcessedTrackSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      registerProcessedTrackSpy = jest.spyOn(mockSdk.media, 'registerProcessedTrack');
+    });
+
     it('should return the original stream and log an error when no processor is set', async () => {
       const wrapper = new SdkAudioProcessor(mockSdk);
       const stream = new MockStream({ audio: true }) as unknown as MediaStream;
@@ -144,6 +150,81 @@ describe('SdkAudioProcessor', () => {
       expect(mockSdk.logger.error).toHaveBeenCalledWith(
         expect.stringContaining('Audio processor is required for enhanced noise suppression')
       );
+      expect(registerProcessedTrackSpy).not.toHaveBeenCalled();
+    });
+
+    it('should register the processed track against the input track when a different track comes back', async () => {
+      const micTrack = new MockTrack('audio', 'Mic #1');
+      const processedTrack = new MockTrack('audio', 'MediaStreamAudioDestinationNode');
+      const inputStream = new MockStream([micTrack]) as unknown as MediaStream;
+      const processedStream = new MockStream([processedTrack]) as unknown as MediaStream;
+      const processor = makeProcessor({
+        process: jest.fn().mockResolvedValue(processedStream)
+      });
+      const wrapper = new SdkAudioProcessor(mockSdk, processor);
+
+      await wrapper.process(inputStream);
+
+      expect(registerProcessedTrackSpy).toHaveBeenCalledTimes(1);
+      expect(registerProcessedTrackSpy).toHaveBeenCalledWith(processedTrack, micTrack);
+      expect(mockSdk.media.getSourceTrack(processedTrack as unknown as MediaStreamTrack)).toBe(micTrack);
+    });
+
+    it('should register against the original mic track when the processor swaps the track on the same stream', async () => {
+      const micTrack = new MockTrack('audio', 'Mic #1');
+      const processedTrack = new MockTrack('audio', 'MediaStreamAudioDestinationNode');
+      const stream = new MockStream([micTrack]);
+      const processor = makeProcessor({
+        process: jest.fn().mockImplementation(async (s: MockStream) => {
+          s.removeTrack(micTrack);
+          s.addTrack(processedTrack);
+          return s;
+        })
+      });
+      const wrapper = new SdkAudioProcessor(mockSdk, processor);
+
+      const result = await wrapper.process(stream as unknown as MediaStream);
+
+      expect(result).toBe(stream);
+      expect(registerProcessedTrackSpy).toHaveBeenCalledWith(processedTrack, micTrack);
+    });
+
+    it('should not register when the processor returns the same track (e.g. processing is not authorized)', async () => {
+      const inputStream = new MockStream({ audio: true }) as unknown as MediaStream;
+      const wrapper = new SdkAudioProcessor(mockSdk, makeProcessor());
+
+      const result = await wrapper.process(inputStream);
+
+      expect(result).toBe(inputStream);
+      expect(registerProcessedTrackSpy).not.toHaveBeenCalled();
+    });
+
+    it('should not register when the input stream has no audio track', async () => {
+      const inputStream = new MockStream({ video: true }) as unknown as MediaStream;
+      const processedStream = new MockStream({ audio: true }) as unknown as MediaStream;
+      const processor = makeProcessor({
+        process: jest.fn().mockResolvedValue(processedStream)
+      });
+      const wrapper = new SdkAudioProcessor(mockSdk, processor);
+
+      const result = await wrapper.process(inputStream);
+
+      expect(result).toBe(processedStream);
+      expect(registerProcessedTrackSpy).not.toHaveBeenCalled();
+    });
+
+    it('should not register when the processed stream has no audio track', async () => {
+      const inputStream = new MockStream({ audio: true }) as unknown as MediaStream;
+      const processedStream = new MockStream() as unknown as MediaStream;
+      const processor = makeProcessor({
+        process: jest.fn().mockResolvedValue(processedStream)
+      });
+      const wrapper = new SdkAudioProcessor(mockSdk, processor);
+
+      const result = await wrapper.process(inputStream);
+
+      expect(result).toBe(processedStream);
+      expect(registerProcessedTrackSpy).not.toHaveBeenCalled();
     });
 
     it('should return the processed stream from the processor', async () => {
@@ -175,6 +256,7 @@ describe('SdkAudioProcessor', () => {
         expect.stringContaining('Error processing audio stream'),
         processError
       );
+      expect(registerProcessedTrackSpy).not.toHaveBeenCalled();
     });
   });
 

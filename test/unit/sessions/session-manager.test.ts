@@ -6,6 +6,8 @@ import { IUpdateOutgoingMedia, IExtendedMediaSession, ISdkMediaState, VideoMedia
 import BaseSessionHandler from '../../../src/sessions/base-session-handler';
 import SoftphoneSessionHandler from '../../../src/sessions/softphone-session-handler';
 import VideoSessionHandler from '../../../src/sessions/video-session-handler';
+import { SdkAudioProcessor } from '../../../src/audio-processor/audio-processor';
+import { IAudioProcessor } from '../../../src/audio-processor/interface';
 
 let mockSdk: GenesysCloudWebrtcSdk;
 let sessionManager: SessionManager;
@@ -1104,6 +1106,49 @@ describe('validateOutgoingMediaTracks()', () => {
     await sessionManager.validateOutgoingMediaTracks();
 
     expect(mockSdk.updateOutgoingMedia).not.toHaveBeenCalled();
+  });
+
+  describe('with an SDK-processed (noise suppressed) audio track', () => {
+    let micTrack: MockTrack;
+    let processedTrack: MockTrack;
+
+    beforeEach(async () => {
+      micTrack = new MockTrack('audio', mediaState.audioDevices[0].label);
+      /* e.g. a `createMediaStreamDestination()` track: its label matches no mic */
+      processedTrack = new MockTrack('audio', 'MediaStreamAudioDestinationNode');
+
+      const audioProcessor: IAudioProcessor = {
+        name: 'fake-noise-suppression',
+        id: 'fake-noise-suppression-id',
+        init: jest.fn().mockResolvedValue(undefined),
+        process: jest.fn().mockResolvedValue(new MockStream([processedTrack])),
+        destroy: jest.fn().mockResolvedValue(undefined)
+      };
+
+      /* run the mic through the SDK's audio processor, then send its output */
+      const sdkAudioProcessor = new SdkAudioProcessor(mockSdk, audioProcessor);
+      const processedStream = await sdkAudioProcessor.process(new MockStream([micTrack]) as unknown as MediaStream);
+      sessions[0].peerConnection['_addSender'](processedStream.getAudioTracks()[0]); /* this is a mock PC */
+    });
+
+    it('should not update the session while the mic is still connected', async () => {
+      await sessionManager.validateOutgoingMediaTracks();
+
+      expect(mockSdk.updateOutgoingMedia).not.toHaveBeenCalled();
+      expect(mockSessionHandler.setAudioMute).not.toHaveBeenCalled();
+    });
+
+    it('should update audio on the session once the mic is gone', async () => {
+      const session = sessions[0];
+
+      /* the mic is unplugged, another mic is still available */
+      setMediaStateDevices(testDevices.filter(d => d.label !== micTrack.label));
+
+      await sessionManager.validateOutgoingMediaTracks();
+
+      expect(mockSdk.updateOutgoingMedia).toHaveBeenCalledTimes(1);
+      expect(mockSdk.updateOutgoingMedia).toHaveBeenCalledWith({ audioDeviceId: true, session });
+    });
   });
 
   it('should mute the media type if there is no device to switch to', async () => {

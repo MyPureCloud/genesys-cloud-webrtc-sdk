@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 * [STREAM-3076](https://inindca.atlassian.net/browse/STREAM-3076) - The CDN's major version folder (e.g. `webrtc-sdk/v14/`) now gets every file the build outputs, not just the main bundles and wasm.
+* [STREAM-2931](https://inindca.atlassian.net/browse/STREAM-2931) - With an audio processor (such as noise suppression) configured, a `devicechange` (such as plugging in a headset) no longer restarts the mic while it is still connected. The SDK now registers the processor's output track against the mic track with `sdk.media.registerProcessedTrack()`. Before, the output track's label matched no mic, so every `devicechange` restarted the mic, briefly silencing outbound audio, and could move a user on a non-default mic to the default one.
 
 # [v14.5.0](https://github.com/MyPureCloud/genesys-cloud-webrtc-sdk/compare/v14.4.0...v14.5.0)
 ### Added
