@@ -853,7 +853,7 @@ export class SoftphoneSessionHandler extends BaseSessionHandler {
       });
       let sessionEndedListener: (endedSession: IExtendedMediaSession, reason: JingleReason) => void;
       let endTimeout: ReturnType<typeof setTimeout>;
-      const terminatedPromise = new Promise<JingleReason>((resolve, reject) => {
+      const terminatedPromise = new Promise<JingleReason | undefined>((resolve) => {
         sessionEndedListener = (endedSession: IExtendedMediaSession, reason: JingleReason) => {
           if (endedSession.id === session.id && endedSession.conversationId === conversationId) {
             this.log('debug', 'received "sessionEnded" event from session requested by `sdk.endSession()`', { endedSessionId: endedSession.id, conversationId}, { skipServer: true });
@@ -863,7 +863,10 @@ export class SoftphoneSessionHandler extends BaseSessionHandler {
           }
         }
 
-        endTimeout = setTimeout(() => reject(new Error('Timed out waiting for "sessionEnded" event')), END_SESSION_TIMEOUT_MS);
+        endTimeout = setTimeout(() => {
+          this.log('warn', 'timed out waiting for "sessionEnded" event after ending session', { conversationId, sessionId: session.id });
+          resolve(undefined);
+        }, END_SESSION_TIMEOUT_MS);
         this.sdk.on('sessionEnded', sessionEndedListener);
       });
 

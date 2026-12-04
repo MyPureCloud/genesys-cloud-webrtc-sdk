@@ -2560,21 +2560,25 @@ describe('endSession()', () => {
     expect(mockSdk.listenerCount('sessionEnded')).toBe(listenerCountBefore);
   });
 
-  it('should time out, remove the sessionEnded listener and use the fallback if no matching sessionEnded arrives', async () => {
+  it('should resolve without the fallback and remove the sessionEnded listener if no matching sessionEnded arrives after a successful patch', async () => {
     jest.useFakeTimers();
     try {
       const session: any = new MockSession();
       const fallbackSpy = jest.spyOn(handler, 'endSessionFallback').mockResolvedValue();
       jest.spyOn(handler, 'getUserParticipantFromConversationId' as any).mockResolvedValue({ id: PARTICIPANT_ID });
       jest.spyOn(handler, 'patchPhoneCall' as any).mockResolvedValue(null);
-      jest.spyOn(mockSdk, 'isConcurrentSoftphoneSessionsEnabled').mockReturnValue(true);
+      jest.spyOn(mockSdk, 'isConcurrentSoftphoneSessionsEnabled').mockReturnValue(false);
+      const sdkErrorSpy = jest.fn();
+      mockSdk.on('sdkError', sdkErrorSpy);
       const listenerCountBefore = mockSdk.listenerCount('sessionEnded');
 
       const promise = handler.endSession(session.conversationId, session);
       await jest.advanceTimersByTimeAsync(10000);
-      await promise;
+      await expect(promise).resolves.toBeUndefined();
 
-      expect(fallbackSpy).toHaveBeenCalled();
+      expect(fallbackSpy).not.toHaveBeenCalled();
+      expect(sdkErrorSpy).not.toHaveBeenCalled();
+      expect(session.end).not.toHaveBeenCalled();
       expect(mockSdk.listenerCount('sessionEnded')).toBe(listenerCountBefore);
     } finally {
       jest.useRealTimers();
