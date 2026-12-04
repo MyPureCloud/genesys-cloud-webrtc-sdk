@@ -70,7 +70,16 @@ export class SdkAudioProcessor {
     }
 
     try {
+      /* grab the mic track first, in case the processor swaps tracks on the same stream */
+      const [sourceTrack] = audioStream.getAudioTracks();
       const processedAudioStream = await this.audioProcessor.process(audioStream);
+      const [processedTrack] = processedAudioStream.getAudioTracks();
+
+      /* the processed track's label matches no mic, so tell media which mic it came from (see `validateOutgoingMediaTracks()`) */
+      if (sourceTrack && processedTrack && processedTrack !== sourceTrack) {
+        this.sdk.media.registerProcessedTrack(processedTrack, sourceTrack);
+      }
+
       return processedAudioStream;
     } catch (error) {
       this.sdk.logger.error('Error processing audio stream for enhanced noise suppression. Returning unprocessed audio stream.', error);

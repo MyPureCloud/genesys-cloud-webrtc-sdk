@@ -125,6 +125,8 @@ Returns: a promise that resolves once the processor has been initialized.
 
 Process an outgoing audio stream. The SDK calls this internally when starting/updating outgoing softphone media; it generally does not need to be called directly. If no processor has been set, the original (unprocessed) stream is returned.
 
+When the processor returns a different audio track, the SDK registers it against the input mic track with [`sdk.media.registerProcessedTrack()`](media.md#registerprocessedtrack). A `devicechange` then only switches mics if that mic is really gone.
+
 Declaration:
 
 ```ts

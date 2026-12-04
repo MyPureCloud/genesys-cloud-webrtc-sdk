@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 * [STREAM-3076](https://inindca.atlassian.net/browse/STREAM-3076) - The CDN's major version folder (e.g. `webrtc-sdk/v14/`) now gets every file the build outputs, not just the main bundles and wasm.
+* [STREAM-2931](https://inindca.atlassian.net/browse/STREAM-2931) - With an audio processor configured, plugging in a device no longer restarts the mic.
 
 # [v14.5.0](https://github.com/MyPureCloud/genesys-cloud-webrtc-sdk/compare/v14.4.0...v14.5.0)
 ### Added
