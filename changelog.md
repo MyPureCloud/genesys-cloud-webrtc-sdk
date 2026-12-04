@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 * [STREAM-3030](https://inindca.atlassian.net/browse/STREAM-3030) - The React demo app now logs in with the platform SDK's PKCE flow and keeps the token per environment, so later visits sign in automatically. Removed the manual token input.
+* [STREAM-3075](https://inindca.atlassian.net/browse/STREAM-3075) - Remove outdated comment about refreshing TURN servers (this is handled by genesys-cloud-streaming-client).
 
 ### Fixed
 * [STREAM-3076](https://inindca.atlassian.net/browse/STREAM-3076) - The CDN's major version folder (e.g. `webrtc-sdk/v14/`) now gets every file the build outputs, not just the main bundles and wasm.
