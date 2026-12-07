@@ -1,3 +1,5 @@
+const WEBKIT_UA_TOKEN = 'AppleWebKit/';
+const GECKO_UA_TOKEN = 'Gecko/';
 const BLINK_UA_TOKENS = ['Chrome/', 'Chromium/'];
 
 /**
@@ -12,7 +14,7 @@ const BLINK_UA_TOKENS = ['Chrome/', 'Chromium/'];
  */
 export const isWebKit = function (): boolean {
   const userAgent = window.navigator.userAgent || '';
-  return userAgent.includes('AppleWebKit/') && !BLINK_UA_TOKENS.some(token => userAgent.includes(token));
+  return userAgent.includes(WEBKIT_UA_TOKEN) && !BLINK_UA_TOKENS.some(token => userAgent.includes(token));
 };
 
 /**
@@ -21,5 +23,5 @@ export const isWebKit = function (): boolean {
  *  only say "like Gecko", without the `Gecko/` version token.
  */
 export const isGecko = function (): boolean {
-  return (window.navigator.userAgent || '').includes('Gecko/');
+  return (window.navigator.userAgent || '').includes(GECKO_UA_TOKEN);
 };
