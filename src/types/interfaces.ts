@@ -1012,6 +1012,16 @@ export interface VideoMediaSession extends IExtendedMediaSession {
   pinParticipantVideo?: (participantId: string) => Promise<void>;
   _resurrectVideoOnScreenShareEnd?: boolean;
   _lastParticipantsUpdate?: IParticipantsUpdate;
+  _remoteVideoElement?: HTMLVideoElement;
+  _remoteVideoStream?: MediaStream;
+  _remoteVideoSessionEnded?: boolean;
+  _remoteVideoWatch?: {
+    timer: ReturnType<typeof setTimeout>;
+    onPlaying: () => void;
+    playingStream?: MediaProvider | null;
+    accepting?: boolean;
+    waitElapsed?: boolean;
+  };
 }
 
 export interface ScreenRecordingMediaSession extends IExtendedMediaSession {

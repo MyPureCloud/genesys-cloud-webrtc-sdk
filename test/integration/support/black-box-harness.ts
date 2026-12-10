@@ -1,5 +1,6 @@
 /* eslint @typescript-eslint/no-explicit-any: "off" */
 import axios from 'axios';
+import { randomUUID } from 'crypto';
 import { MockApiServer } from './mock-api-server';
 
 /**
@@ -40,16 +41,18 @@ export function installHttpMockServer (): MockApiServer {
  * HTTP calls instead of stubbing `fetchOrganization` / `fetchAuthenticatedUser`
  * / `fetchUsersStation`.
  */
-export function seedAuthenticatedInit (api: MockApiServer, station: Record<string, any> = {}): void {
-  const stationId = station.id || 'stationId';
+export function seedAuthenticatedInit (api: MockApiServer, station: Record<string, any> = {}): { userId: string, jabberId: string } {
+  const userId = randomUUID();
+  const jabberId = `${randomUUID()}@jid.com`;
+  const stationId = station.id || randomUUID();
   api
-    .stub('get', /\/organizations\/me$/, { status: 200, body: { id: 'myorgid', name: 'my org name' } })
+    .stub('get', /\/organizations\/me$/, { status: 200, body: { id: randomUUID(), name: 'my org name' } })
     .stub('get', /\/users\/me$/, {
       status: 200,
       body: {
-        id: 'userId',
+        id: userId,
         name: 'user name',
-        chat: { jabberId: 'user@jid.com' },
+        chat: { jabberId },
         station: { effectiveStation: { id: stationId } }
       }
     })
@@ -59,8 +62,8 @@ export function seedAuthenticatedInit (api: MockApiServer, station: Record<strin
         id: stationId,
         name: 'my webrtc phone',
         status: 'ASSOCIATED',
-        userId: 'userId',
-        webRtcUserId: 'webrtcUserId',
+        userId,
+        webRtcUserId: randomUUID(),
         type: 'inin_webrtc_softphone',
         webRtcPersistentEnabled: false,
         webRtcForceTurn: false,
@@ -68,4 +71,6 @@ export function seedAuthenticatedInit (api: MockApiServer, station: Record<strin
         ...station
       }
     });
+
+  return { userId, jabberId };
 }
