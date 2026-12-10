@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * [STREAM-2859](https://inindca.atlassian.net/browse/STREAM-2859) - The React demo app now shows customer video for a video conference, the last `sdkError` type and message, the streaming connection state, and an interaction log of completed calls, each behind a stable `data-testid` listed in `react-demo-app/README.md`. It also lints and type-checks again. Demo app only; no SDK changes.
 
 ### Changed
+* [STREAM-2850](https://inindca.atlassian.net/browse/STREAM-2850) - The Chrome-only audio constraints `googAudioMirroring`, `googDucking` and `googHighpassFilter` are now requested only in Chrome and Chromium browsers. Safari, Firefox and other browsers receive only the standard audio constraints.
 * [STREAM-2964](https://inindca.atlassian.net/browse/STREAM-2964) - The demo app links in `README.md` and `react-demo-app/README.md` now point at the apps CDN (`apps.<env>.com/developercenter-cdn/webrtc-sdk/demo/`), where the pipeline deploys it, instead of the legacy `sdk-cdn` host.
 
 ### Removed
