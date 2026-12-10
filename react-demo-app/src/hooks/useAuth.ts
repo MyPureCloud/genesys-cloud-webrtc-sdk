@@ -63,6 +63,7 @@ export default function useAuth() {
         authenticateWithPkce(savedEnv);
       }
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function configureClient(envKey: string) {
