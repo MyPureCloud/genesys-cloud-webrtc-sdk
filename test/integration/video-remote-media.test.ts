@@ -80,6 +80,7 @@ describe('Video conference remote video release and report (integration)', () =>
   const api = installHttpMockServer();
   const REMOTE_VIDEO_WAIT_MS = 10000;
   let localUserId: string;
+  let localJabberId: string;
   let sdk: GenesysCloudWebrtcSdk;
   let originalMediaStream: any;
   let originalPeerConnection: any;
@@ -94,7 +95,7 @@ describe('Video conference remote video release and report (integration)', () =>
   } as any;
 
   const constructSdk = async (overrides: Partial<ISdkConfig> = {}): Promise<GenesysCloudWebrtcSdk> => {
-    localUserId = seedAuthenticatedInit(api);
+    ({ userId: localUserId, jabberId: localJabberId } = seedAuthenticatedInit(api));
     sdk = new GenesysCloudWebrtcSdk({
       logger: mockLogger as any,
       accessToken: 'secure',
@@ -153,7 +154,7 @@ describe('Video conference remote video release and report (integration)', () =>
       conversationId,
       autoAnswer: false,
       fromJid: roomJid,
-      toJid: 'user@jid.com',
+      toJid: localJabberId,
       originalRoomJid: roomJid,
       sessionType: SessionTypes.collaborateVideo
     });

@@ -41,17 +41,18 @@ export function installHttpMockServer (): MockApiServer {
  * HTTP calls instead of stubbing `fetchOrganization` / `fetchAuthenticatedUser`
  * / `fetchUsersStation`.
  */
-export function seedAuthenticatedInit (api: MockApiServer, station: Record<string, any> = {}): string {
+export function seedAuthenticatedInit (api: MockApiServer, station: Record<string, any> = {}): { userId: string, jabberId: string } {
   const userId = randomUUID();
-  const stationId = station.id || 'stationId';
+  const jabberId = `${randomUUID()}@jid.com`;
+  const stationId = station.id || randomUUID();
   api
-    .stub('get', /\/organizations\/me$/, { status: 200, body: { id: 'myorgid', name: 'my org name' } })
+    .stub('get', /\/organizations\/me$/, { status: 200, body: { id: randomUUID(), name: 'my org name' } })
     .stub('get', /\/users\/me$/, {
       status: 200,
       body: {
         id: userId,
         name: 'user name',
-        chat: { jabberId: 'user@jid.com' },
+        chat: { jabberId },
         station: { effectiveStation: { id: stationId } }
       }
     })
@@ -62,7 +63,7 @@ export function seedAuthenticatedInit (api: MockApiServer, station: Record<strin
         name: 'my webrtc phone',
         status: 'ASSOCIATED',
         userId,
-        webRtcUserId: 'webrtcUserId',
+        webRtcUserId: randomUUID(),
         type: 'inin_webrtc_softphone',
         webRtcPersistentEnabled: false,
         webRtcForceTurn: false,
@@ -71,5 +72,5 @@ export function seedAuthenticatedInit (api: MockApiServer, station: Record<strin
       }
     });
 
-  return userId;
+  return { userId, jabberId };
 }
