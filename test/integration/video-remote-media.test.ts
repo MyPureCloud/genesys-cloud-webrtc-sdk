@@ -79,8 +79,7 @@ jest.mock('genesys-cloud-streaming-client', () => {
 describe('Video conference remote video release and report (integration)', () => {
   const api = installHttpMockServer();
   const REMOTE_VIDEO_WAIT_MS = 10000;
-  /* fixed by the shared seedAuthenticatedInit harness (/users/me) */
-  const localUserId = 'userId';
+  let localUserId: string;
   let sdk: GenesysCloudWebrtcSdk;
   let originalMediaStream: any;
   let originalPeerConnection: any;
@@ -95,7 +94,7 @@ describe('Video conference remote video release and report (integration)', () =>
   } as any;
 
   const constructSdk = async (overrides: Partial<ISdkConfig> = {}): Promise<GenesysCloudWebrtcSdk> => {
-    seedAuthenticatedInit(api);
+    localUserId = seedAuthenticatedInit(api);
     sdk = new GenesysCloudWebrtcSdk({
       logger: mockLogger as any,
       accessToken: 'secure',
