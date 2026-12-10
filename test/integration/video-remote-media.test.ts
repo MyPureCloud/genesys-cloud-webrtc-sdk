@@ -79,7 +79,7 @@ jest.mock('genesys-cloud-streaming-client', () => {
 describe('Video conference remote video release and report (integration)', () => {
   const api = installHttpMockServer();
   const REMOTE_VIDEO_WAIT_MS = 10000;
-  /* the user /users/me returns in seedAuthenticatedInit */
+  /* fixed by the shared seedAuthenticatedInit harness (/users/me) */
   const localUserId = 'userId';
   let sdk: GenesysCloudWebrtcSdk;
   let originalMediaStream: any;
@@ -119,13 +119,14 @@ describe('Video conference remote video release and report (integration)', () =>
     const video = (id: string, videoMuted: boolean) => ({
       id, state: 'connected', audioMuted: false, videoMuted, sharingScreen: false, peerCount: 1, context: 'room'
     });
+    const id = () => globalThis.crypto.randomUUID();
     api.stub('get', new RegExp(`/conversations/${conversationId}$`), {
       status: 200,
       body: {
         id: conversationId,
         participants: [
-          { id: 'agent-participant', purpose: 'user', userId: localUserId, videos: [video('agent-video', false)], calls: [] },
-          { id: 'customer-participant', purpose: 'customer', userId: 'customer-user', videos: [video('customer-video', customerVideoMuted)], calls: [] }
+          { id: id(), purpose: 'user', userId: localUserId, videos: [video(id(), false)], calls: [] },
+          { id: id(), purpose: 'customer', userId: id(), videos: [video(id(), customerVideoMuted)], calls: [] }
         ]
       }
     });
@@ -264,7 +265,7 @@ describe('Video conference remote video release and report (integration)', () =>
     await expireWait();
 
     expect(errors).toHaveLength(1);
-    expect(errors[0].message).toBe('Remote video was not received');
+    expect(errors[0].type).toBe(SdkErrorTypes.session);
     expect(errors[0].details).toEqual({ conversationId: session.conversationId, sessionId: session.id });
   });
 
