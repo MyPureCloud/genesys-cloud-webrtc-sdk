@@ -2,7 +2,6 @@
 import { Logger } from 'genesys-cloud-client-logger';
 import { EventEmitter } from 'events';
 
-import * as windows11Utils from '../../src/windows11-first-session-hack';
 import { GenesysCloudWebrtcSdk, ISdkConfig, SessionTypes } from '../../src';
 import { SdkMedia } from '../../src/media/media';
 import { SdkErrorTypes } from '../../src/types/enums';
@@ -11,9 +10,14 @@ import { installHttpMockServer, seedAuthenticatedInit } from './support/black-bo
 import { MockSession, MockStream, MockTrack, flushPromises } from '../test-utils';
 
 jest.mock('../../src/media/media');
+/* the Windows 11 first-session warm-up opens real RTCPeerConnections: browser layer, mocked like media */
+jest.mock('../../src/windows11-first-session-hack', () => ({ setupWebrtcForWindows11: jest.fn().mockResolvedValue(undefined) }));
 
 /* sessions the mocked streaming client is tracking; it forgets a session once it terminates */
 const mockSessions: any[] = [];
+/* the mocked streaming-client transport the SDK constructed, captured at the module boundary */
+let mockTransport: any;
+const mockCaptureTransport = (transport: any) => { mockTransport = transport; };
 
 /**
  * Integration tests for the customer's remote video in a video conference.
@@ -31,6 +35,7 @@ jest.mock('genesys-cloud-streaming-client', () => {
     ...actualDep,
     __esModule: true,
     default: function () {
+      mockCaptureTransport(this);
       this.notifications = Object.assign(
         new EventEmitter(),
         {
@@ -141,7 +146,7 @@ describe('Video conference remote video release and report (integration)', () =>
     await sdk.startVideoConference(roomJid);
 
     /* the SDK binds its webrtc listeners to the streaming connection itself (client-private.ts) */
-    const transport = sdk._streamingConnection as unknown as EventEmitter;
+    const transport = mockTransport as EventEmitter;
     transport.emit('requestIncomingRtcSession', {
       sessionId,
       id: sessionId,
@@ -153,7 +158,7 @@ describe('Video conference remote video release and report (integration)', () =>
       sessionType: SessionTypes.collaborateVideo
     });
     await settle();
-    expect(sdk._streamingConnection.webrtcSessions.acceptRtcSession).toHaveBeenCalledWith(sessionId);
+    expect(mockTransport.webrtcSessions.acceptRtcSession).toHaveBeenCalledWith(sessionId);
 
     const session = new MockSession(SessionTypes.collaborateVideo);
     session.id = sessionId;
@@ -200,7 +205,6 @@ describe('Video conference remote video release and report (integration)', () =>
 
   beforeEach(() => {
     mockSessions.length = 0;
-    jest.spyOn(windows11Utils, 'setupWebrtcForWindows11').mockResolvedValue();
     jest.mocked(SdkMedia.prototype.getState).mockReturnValue({ hasOutputDeviceSupport: false, hasCamera: true, hasMic: true, devices: [] } as any);
     /* the agent's camera and microphone, from the mocked device layer */
     jest.mocked(SdkMedia.prototype.startMedia).mockResolvedValue(new MockStream({ audio: true, video: true }) as any);

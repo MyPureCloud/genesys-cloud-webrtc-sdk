@@ -27,6 +27,7 @@ import { jwtDecode } from "jwt-decode";
 
 // covers ICE, DTLS and the first frame, with margin for a TURN relay
 const REMOTE_VIDEO_WAIT_MS = 10000;
+const VIDEO_PLAYING_EVENT = 'playing';
 
 interface IJwtPayload {
   data: {
@@ -411,7 +412,7 @@ export class VideoSessionHandler extends BaseSessionHandler {
     };
 
     session._remoteVideoElement = videoElement;
-    videoElement.addEventListener('playing', onPlaying);
+    videoElement.addEventListener(VIDEO_PLAYING_EVENT, onPlaying);
     session._remoteVideoWatch = {
       onPlaying,
       accepting: true,
@@ -449,7 +450,7 @@ export class VideoSessionHandler extends BaseSessionHandler {
     }
 
     clearTimeout(watch.timer);
-    session._remoteVideoElement.removeEventListener('playing', watch.onPlaying);
+    session._remoteVideoElement.removeEventListener(VIDEO_PLAYING_EVENT, watch.onPlaying);
     delete session._remoteVideoWatch;
   }
 
