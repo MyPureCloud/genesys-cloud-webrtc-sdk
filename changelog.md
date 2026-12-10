@@ -6,7 +6,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 # [Unreleased](https://github.com/MyPureCloud/genesys-cloud-webrtc-sdk/compare/v14.5.0...HEAD)
 ### Added
 * [STREAM-2709](https://inindca.atlassian.net/browse/STREAM-2709) - Pass `experimentalFeatures` through to streaming-client.
-* [STREAM-2856](https://inindca.atlassian.net/browse/STREAM-2856) - Video sessions now release the remote video from the video element when the session ends, and emit a `session` `sdkError` ("Remote video was not received") when remote video does not play within 10 seconds of the session attaching it. Includes integration tests for both behaviours ([STREAM-2853](https://inindca.atlassian.net/browse/STREAM-2853), [STREAM-2854](https://inindca.atlassian.net/browse/STREAM-2854)).
+* [STREAM-2856](https://inindca.atlassian.net/browse/STREAM-2856) - Release the remote video stream from the video element when a video session ends, and emit a `session` `sdkError` when remote video does not play within 10 seconds.
 
 ### Changed
 * [STREAM-3030](https://inindca.atlassian.net/browse/STREAM-3030) - The React demo app now logs in with the platform SDK's PKCE flow and keeps the token per environment, so later visits sign in automatically. Removed the manual token input.

@@ -25,7 +25,7 @@ import { ConversationUpdate } from '../conversations/conversation-update';
 import { JsonRpcMessage } from 'genesys-cloud-streaming-client';
 import { jwtDecode } from "jwt-decode";
 
-// spans ICE, DTLS and the first decoded frame, with margin for a TURN relay
+// covers ICE, DTLS and the first frame, with margin for a TURN relay
 const REMOTE_VIDEO_WAIT_MS = 10000;
 
 interface IJwtPayload {
@@ -330,11 +330,11 @@ export class VideoSessionHandler extends BaseSessionHandler {
 
     const attachParams = { audioElement, videoElement, volume: this.sdk._config.defaults.audioVolume };
 
-    // registered before any srcObject assignment so an early 'playing' event cannot be missed
+    // before any srcObject assignment, so an early 'playing' event is not missed
     this.startRemoteVideoWatch(session, videoElement);
 
     const handleIncomingTracks = (session: VideoMediaSession, tracks: MediaStreamTrack | MediaStreamTrack[]) => {
-      // a session that ended while accept awaited media, or a track arriving after termination, must not refill the released element
+      // don't refill the element after the session ended
       if (session._remoteVideoSessionEnded) {
         return;
       }
@@ -381,7 +381,7 @@ export class VideoSessionHandler extends BaseSessionHandler {
       await super.acceptSession(session, params);
       await this.setInitialMuteStates(session);
     } catch (err) {
-      // a session that failed to accept must not report missing video later
+      // a failed accept must not report missing video
       this.stopRemoteVideoWatch(session);
       throw err;
     }
@@ -421,7 +421,7 @@ export class VideoSessionHandler extends BaseSessionHandler {
 
   private onRemoteVideoWaitElapsed (session: VideoMediaSession): void {
     const watch = session._remoteVideoWatch;
-    // an accept that later fails must not report missing video, so the check waits for the accept to finish
+    // wait for accept to finish so a failed accept is not reported
     if (watch.accepting) {
       watch.waitElapsed = true;
       return;
@@ -461,7 +461,7 @@ export class VideoSessionHandler extends BaseSessionHandler {
   }
 
   private hasRemoteVideoPlayed (session: VideoMediaSession): boolean {
-    // a 'playing' event for this session's stream has already ended the watch; this is the backstop for a missed one
+    // backstop in case the 'playing' event was missed
     const stream = session._remoteVideoStream;
     const element = session._remoteVideoElement;
     return !!stream && element.srcObject === stream && !element.paused && element.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA;
@@ -481,16 +481,16 @@ export class VideoSessionHandler extends BaseSessionHandler {
     });
   }
 
-  /* without conversation state the camera may be on; with it, only a remote participant not muted can send video */
+  // without conversation state, assume the remote camera may be on
   private isRemoteCameraPossiblyOn (session: VideoMediaSession): boolean {
     const update = session._lastParticipantsUpdate;
     if (!update) {
       return true;
     }
 
-    // conversation data is external: only an explicit videoMuted true counts as camera off
+    // only an explicit videoMuted: true counts as camera off
     const userId = this.sdk._personDetails?.id;
-    // without the local user's id (a guest) no listed participant can be told apart as remote
+    // guests have no user id, so remote participants can't be told apart
     if (!userId) {
       return update.activeParticipants.length > 0;
     }
@@ -502,7 +502,7 @@ export class VideoSessionHandler extends BaseSessionHandler {
     session._remoteVideoSessionEnded = true;
     this.stopRemoteVideoWatch(session);
 
-    // the app may have reused the element for another session since
+    // leave the element alone if the app has since reused it
     const element = session._remoteVideoElement;
     if (element && session._remoteVideoStream && element.srcObject === session._remoteVideoStream) {
       element.srcObject = null;

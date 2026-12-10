@@ -419,10 +419,6 @@ A video element is _required_ for accepting incoming video
 calls. If no video element is passed into `sdk.acceptSession()`,
 this default element will be used.
 
-The SDK clears this element's `srcObject` when the video session ends, and
-emits a `session` `sdkError` if remote video does not play on it. See
-[Remote video release and reporting].
-
 #### `defaults.videoResolution`
 
 ```ts
@@ -2065,40 +2061,6 @@ enum SdkErrorTypes {
 
 The SDK will add the `type` to give more clarity as to why the error was thrown.
 
-### Remote video release and reporting
-
-For video sessions:
-
-- **Release at session end.** When the session ends, the SDK sets the video
-  element's `srcObject` to `null`, but only if the element still holds the
-  stream the SDK attached for that session. An element the application or a
-  later session has since given another stream is left alone. Audio, screen
-  share and local media are unchanged.
-- **Remote video not received.** If the video element has not started playing
-  the session's remote video (its `playing` event) within 10 seconds, the SDK
-  emits one `sdkError`. The 10 seconds start once `sdk.acceptSession()` has
-  local media and begins attaching the remote tracks, so a slow camera or
-  microphone permission prompt delays the report:
-  - `type`: `session`
-  - `message`: `Remote video was not received`
-  - `details.conversationId`: the session's conversation ID
-  - `details.sessionId`: the session's ID
-
-  This covers remote video that never arrives and video the browser does not
-  play, for example because autoplay was refused. The SDK checks once per
-  session and does not retry playback. If `sdk.acceptSession()` is still in
-  progress when the 10 seconds end, the check waits for it to finish. No error
-  is emitted when the session ends first, when `sdk.acceptSession()` fails, or
-  when the conversation state shows every other participant's video as muted,
-  or no other participant with video (for example, the customer's camera is
-  off). Without any
-  conversation state, such as some JWT sessions, or without the local user's
-  ID, as for guests, the error is emitted even if the customer's camera is
-  off, unless the conversation lists no participants with video. Video that
-  stops after it started playing is not reported. If the application gives
-  the element another `srcObject` before the session's video starts playing,
-  the error is emitted.
-
 [1]: https://developer.mypurecloud.com/api/rest/v2/notifications/index.html
 [GenesysCloudClientLogger]: https://github.com/purecloudlabs/genesys-cloud-client-logger
 [webrtc-stats-gatherer]: https://github.com/MyPureCloud/webrtc-stats-gatherer
@@ -2112,4 +2074,3 @@ For video sessions:
 [SDK Media audioTrackVolume event]: media.md#audiotrackvolume
 [GenesysCloudMediaSession]: #genesyscloudmediasession
 [SdkError Class]: #sdkerror-class
-[Remote video release and reporting]: #remote-video-release-and-reporting
