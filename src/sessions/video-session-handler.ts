@@ -386,6 +386,8 @@ export class VideoSessionHandler extends BaseSessionHandler {
       throw err;
     }
 
+    this.onRemoteVideoSessionAccepted(session);
+
     logDeviceChange(this.sdk, session, 'sessionStarted');
 
     // If using a JWT, we can't hit the conversations endpoint.
@@ -412,8 +414,32 @@ export class VideoSessionHandler extends BaseSessionHandler {
     videoElement.addEventListener('playing', onPlaying);
     session._remoteVideoWatch = {
       onPlaying,
-      timer: setTimeout(() => this.checkRemoteVideoReceived(session), REMOTE_VIDEO_WAIT_MS)
+      accepting: true,
+      timer: setTimeout(() => this.onRemoteVideoWaitElapsed(session), REMOTE_VIDEO_WAIT_MS)
     };
+  }
+
+  private onRemoteVideoWaitElapsed (session: VideoMediaSession): void {
+    const watch = session._remoteVideoWatch;
+    // an accept that later fails must not report missing video, so the check waits for the accept to finish
+    if (watch.accepting) {
+      watch.waitElapsed = true;
+      return;
+    }
+
+    this.checkRemoteVideoReceived(session);
+  }
+
+  private onRemoteVideoSessionAccepted (session: VideoMediaSession): void {
+    const watch = session._remoteVideoWatch;
+    if (!watch) {
+      return;
+    }
+
+    watch.accepting = false;
+    if (watch.waitElapsed) {
+      this.checkRemoteVideoReceived(session);
+    }
   }
 
   stopRemoteVideoWatch (session: VideoMediaSession): void {

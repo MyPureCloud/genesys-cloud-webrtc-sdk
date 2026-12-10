@@ -2086,14 +2086,18 @@ For video sessions:
 
   This covers remote video that never arrives and video the browser does not
   play, for example because autoplay was refused. The SDK checks once per
-  session and does not retry playback. No error is emitted when the session
-  ends first, when `sdk.acceptSession()` fails, or when the conversation state
-  shows every other participant's video as muted, or no other participant with
-  video (for example, the customer's camera is off). Without any
+  session and does not retry playback. If `sdk.acceptSession()` is still in
+  progress when the 10 seconds end, the check waits for it to finish. No error
+  is emitted when the session ends first, when `sdk.acceptSession()` fails, or
+  when the conversation state shows every other participant's video as muted,
+  or no other participant with video (for example, the customer's camera is
+  off). Without any
   conversation state, such as some JWT sessions, or without the local user's
   ID, as for guests, the error is emitted even if the customer's camera is
   off, unless the conversation lists no participants with video. Video that
-  stops after it started playing is not reported.
+  stops after it started playing is not reported. If the application gives
+  the element another `srcObject` before the session's video starts playing,
+  the error is emitted.
 
 [1]: https://developer.mypurecloud.com/api/rest/v2/notifications/index.html
 [GenesysCloudClientLogger]: https://github.com/purecloudlabs/genesys-cloud-client-logger

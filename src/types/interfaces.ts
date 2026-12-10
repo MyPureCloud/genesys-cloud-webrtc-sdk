@@ -1019,6 +1019,8 @@ export interface VideoMediaSession extends IExtendedMediaSession {
     timer: ReturnType<typeof setTimeout>;
     onPlaying: () => void;
     playingStream?: MediaProvider | null;
+    accepting?: boolean;
+    waitElapsed?: boolean;
   };
 }
 

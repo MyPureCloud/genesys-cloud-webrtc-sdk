@@ -1,3 +1,4 @@
+/* eslint @typescript-eslint/no-explicit-any: "off" */
 import { SimpleMockSdk, MockSession, MockStream, MockTrack, random } from '../../test-utils';
 import { GenesysCloudWebrtcSdk } from '../../../src/client';
 import { SessionManager } from '../../../src/sessions/session-manager';
@@ -1273,6 +1274,40 @@ describe('remote video release and report', () => {
       expireWait();
 
       expect(removeSpy).toHaveBeenCalledWith('playing', expect.any(Function));
+      expect(session._remoteVideoWatch).toBeUndefined();
+      expect(sdkErrors).toEqual([]);
+    });
+
+    it('should report after an accept that finishes after the wait elapsed', async () => {
+      let resolveAccept: () => void;
+      jest.spyOn(BaseSessionHandler.prototype, 'acceptSession').mockReturnValue(new Promise<void>(resolve => { resolveAccept = resolve; }));
+
+      const accepting = accept();
+      await jest.advanceTimersByTimeAsync(0);
+      expireWait();
+      expect(sdkErrors).toEqual([]);
+
+      resolveAccept();
+      await accepting;
+      jest.advanceTimersByTime(1);
+
+      expect(sdkErrors.length).toBe(1);
+      expect(sdkErrors[0].message).toBe('Remote video was not received');
+      expect(session._remoteVideoWatch).toBeUndefined();
+    });
+
+    it('should not report when the accept fails after the wait elapsed', async () => {
+      let rejectAccept: (err: Error) => void;
+      jest.spyOn(BaseSessionHandler.prototype, 'acceptSession').mockReturnValue(new Promise<void>((_resolve, reject) => { rejectAccept = reject; }));
+
+      const accepting = accept();
+      await jest.advanceTimersByTimeAsync(0);
+      expireWait();
+      rejectAccept(new Error('accept failed'));
+
+      await expect(accepting).rejects.toThrow('accept failed');
+      expireWait();
+
       expect(session._remoteVideoWatch).toBeUndefined();
       expect(sdkErrors).toEqual([]);
     });
