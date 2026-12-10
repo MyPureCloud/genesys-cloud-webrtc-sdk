@@ -3,6 +3,8 @@ import * as mediaUtils from '../../../src/media/media-utils';
 import { GenesysCloudWebrtcSdk } from '../../../src/client';
 import { SimpleMockSdk, MockStream, MockTrack, MockSession } from '../../test-utils';
 import { IExtendedMediaSession } from '../../../src/types/interfaces';
+import { SdkErrorTypes } from '../../../src/types/enums';
+import { SdkError } from '../../../src/utils';
 
 const mockVideoDevice1 = { kind: 'videoinput', deviceId: 'mockVideoDevice1', label: 'Mock Video Device #1' } as MediaDeviceInfo;
 const mockVideoDevice2 = { kind: 'videoinput', deviceId: 'mockVideoDevice2', label: 'Mock Video Device #2' } as MediaDeviceInfo;
@@ -64,6 +66,16 @@ describe('getOrCreateAudioMediaElement()', () => {
 });
 
 describe('attachAudioMedia()', () => {
+  let playSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    playSpy = jest.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    playSpy.mockRestore();
+  });
+
   it('should create element if not provided', () => {
     const element = document.createElement('audio');
     jest.spyOn(mediaUtils, 'getOrCreateAudioMediaElement').mockReturnValue(element);
@@ -111,6 +123,117 @@ describe('attachAudioMedia()', () => {
     mediaUtils.attachAudioMedia(mockSdk, stream, 25);
 
     expect(element.volume).toEqual(.25);
+  });
+
+  describe('playback', () => {
+    const ids = { conversationId: 'convo-1', sessionId: 'session-1' };
+
+    const domError = (name: string): Error => {
+      const error = new Error(`${name} message`);
+      error.name = name;
+      return error;
+    };
+
+    const attachAndCollectErrors = async (): Promise<{ element: HTMLAudioElement, errors: SdkError[], returned: HTMLAudioElement }> => {
+      const errors: SdkError[] = [];
+      mockSdk.on('sdkError', (e: SdkError) => errors.push(e));
+      const element = document.createElement('audio');
+      const stream = {} as MediaStream;
+
+      const returned = mediaUtils.attachAudioMedia(mockSdk, stream, 50, element, ids);
+
+      // sdkError is emitted on a setTimeout after the rejection settles
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      return { element, errors, returned };
+    };
+
+    it.each(['NotAllowedError', 'NotSupportedError'])('should emit one media sdkError when play() rejects with %s', async (name) => {
+      playSpy.mockRejectedValue(domError(name));
+
+      const { errors } = await attachAndCollectErrors();
+
+      expect(playSpy).toHaveBeenCalledTimes(1);
+      expect(errors).toHaveLength(1);
+      expect(errors[0].type).toBe(SdkErrorTypes.media);
+      expect(errors[0].message).toBe('Remote audio playback was blocked');
+      expect(errors[0].details).toEqual({ conversationId: 'convo-1', sessionId: 'session-1', error: name });
+    });
+
+    it('should not emit, and should log at debug, when play() rejects with AbortError', async () => {
+      playSpy.mockRejectedValue(domError('AbortError'));
+
+      const { errors } = await attachAndCollectErrors();
+
+      expect(playSpy).toHaveBeenCalledTimes(1);
+      expect(errors).toHaveLength(0);
+      expect(mockSdk.logger.debug).toHaveBeenCalledWith('Remote audio playback was interrupted before it started', ids);
+      expect(mockSdk.logger.error).not.toHaveBeenCalled();
+    });
+
+    it('should not emit when play() throws an AbortError synchronously', async () => {
+      playSpy.mockImplementation(() => { throw domError('AbortError'); });
+
+      const { errors } = await attachAndCollectErrors();
+
+      expect(errors).toHaveLength(0);
+      expect(mockSdk.logger.debug).toHaveBeenCalledWith('Remote audio playback was interrupted before it started', ids);
+    });
+
+    it('should emit a media sdkError when play() throws synchronously', async () => {
+      playSpy.mockImplementation(() => { throw domError('NotSupportedError'); });
+
+      const { errors, returned, element } = await attachAndCollectErrors();
+
+      expect(returned).toBe(element);
+      expect(errors).toHaveLength(1);
+      expect(errors[0].details).toEqual({ conversationId: 'convo-1', sessionId: 'session-1', error: 'NotSupportedError' });
+    });
+
+    it('should emit a media sdkError without an error name when the rejection has none', async () => {
+      playSpy.mockRejectedValue(undefined);
+
+      const { errors } = await attachAndCollectErrors();
+
+      expect(errors).toHaveLength(1);
+      expect(errors[0].type).toBe(SdkErrorTypes.media);
+      expect(errors[0].details).toStrictEqual({ conversationId: 'convo-1', sessionId: 'session-1' });
+      expect(Object.prototype.hasOwnProperty.call(errors[0].details, 'error')).toBe(false);
+    });
+
+    it('should omit details.error when the rejection is an object without a name', async () => {
+      playSpy.mockRejectedValue({ message: 'no name' });
+
+      const { errors } = await attachAndCollectErrors();
+
+      expect(errors).toHaveLength(1);
+      expect(Object.keys(errors[0].details)).toEqual(['conversationId', 'sessionId']);
+    });
+
+    it('should not emit when play() resolves, and still set volume, autoplay and srcObject', async () => {
+      const { errors, element } = await attachAndCollectErrors();
+
+      expect(playSpy).toHaveBeenCalledTimes(1);
+      expect(errors).toHaveLength(0);
+      expect(element.volume).toEqual(.5);
+      expect(element.autoplay).toBe(true);
+      expect(element.srcObject).toEqual({});
+    });
+
+    it('should not emit when play() returns undefined', async () => {
+      playSpy.mockReturnValue(undefined);
+
+      const { errors } = await attachAndCollectErrors();
+
+      expect(errors).toHaveLength(0);
+    });
+
+    it('should return the element before playback settles', () => {
+      playSpy.mockReturnValue(new Promise(() => undefined));
+      const element = document.createElement('audio');
+
+      expect(mediaUtils.attachAudioMedia(mockSdk, {} as MediaStream, 100, element, ids)).toBe(element);
+    });
   });
 });
 
