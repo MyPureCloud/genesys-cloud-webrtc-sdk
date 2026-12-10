@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 * [STREAM-2709](https://inindca.atlassian.net/browse/STREAM-2709) - Pass `experimentalFeatures` through to streaming-client.
 * [STREAM-2856](https://inindca.atlassian.net/browse/STREAM-2856) - Release the remote video stream from the video element when a video session ends, and emit a `session` `sdkError` when remote video does not play within 10 seconds.
+* [STREAM-2855](https://inindca.atlassian.net/browse/STREAM-2855) - Report blocked call audio: the SDK now calls `play()` on the softphone call's audio element and emits a `media` `sdkError` (`details.conversationId`, `details.sessionId` and the browser error name in `details.error`) when the browser rejects playback, such as a Safari autoplay block, instead of leaving the call silent.
 
 ### Changed
 * [STREAM-3030](https://inindca.atlassian.net/browse/STREAM-3030) - The React demo app now logs in with the platform SDK's PKCE flow and keeps the token per environment, so later visits sign in automatically. Removed the manual token input.

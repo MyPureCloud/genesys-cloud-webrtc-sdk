@@ -1,5 +1,7 @@
 import { GenesysCloudWebrtcSdk } from '../client';
 import { IExtendedMediaSession, ISessionIdAndConversationId } from '../types/interfaces';
+import { SdkErrorTypes } from '../types/enums';
+import { createAndEmitSdkError } from '../utils';
 
 const GC_AUDIO_EL_CLASS = '__gc-webrtc-inbound';
 
@@ -57,7 +59,46 @@ export const attachAudioMedia = function (
   audioElement.volume = volume / 100;
   audioElement.autoplay = true;
   audioElement.srcObject = stream;
+  startAudioPlayback(sdk, audioElement, ids);
   return audioElement;
+};
+
+/**
+ * Autoplay alone gives no signal when the browser refuses to start the element
+ *  (for example, Safari blocking autoplay), so start it explicitly and report
+ *  a rejection. An AbortError is not reported: it means playback was interrupted
+ *  before it started, because the call ended or the element's media was replaced
+ *  (a later remote track re-attaches to the same element). Not awaited: playback
+ *  may stay blocked indefinitely.
+ */
+const startAudioPlayback = function (sdk: GenesysCloudWebrtcSdk, audioElement: HTMLAudioElement, ids?: ISessionIdAndConversationId): void {
+  let playback: Promise<void> | undefined;
+  try {
+    playback = audioElement.play();
+  } catch (error) {
+    playback = Promise.reject(error);
+  }
+
+  // older browsers return undefined from play()
+  Promise.resolve(playback).catch((error) => {
+    if (error?.name === 'AbortError') {
+      sdk.logger.debug('Remote audio playback was interrupted before it started', {
+        conversationId: ids?.conversationId,
+        sessionId: ids?.sessionId
+      });
+      return;
+    }
+
+    const details: { conversationId?: string, sessionId?: string, error?: string } = {
+      conversationId: ids?.conversationId,
+      sessionId: ids?.sessionId
+    };
+    // omit details.error when the rejection carries no name
+    if (error?.name) {
+      details.error = error.name;
+    }
+    createAndEmitSdkError.call(sdk, SdkErrorTypes.media, 'Remote audio playback was blocked', details);
+  });
 };
 
 /**
