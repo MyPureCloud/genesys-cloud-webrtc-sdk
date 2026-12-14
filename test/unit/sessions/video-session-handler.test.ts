@@ -654,7 +654,7 @@ describe('startSession', () => {
     });
 
     it.each(['consented', 'declined', 'notCollected', 'recordingNotAllowed'] as const)(
-      'should pass recordingConsent "%s" unchanged to initiateRtcSession',
+      'should not send recordingConsent "%s" on the join and hold it for the accept',
       async (recordingConsent) => {
         (jwtDecode as jest.Mock).mockReturnValue({
           data: {
@@ -675,9 +675,9 @@ describe('startSession', () => {
           conversationId: mockConversationId,
           sourceCommunicationId: mockSourceCommunicationId,
           mediaPurpose: SessionTypes.collaborateVideo,
-          sessionType: handler.sessionType,
-          recordingConsent
+          sessionType: handler.sessionType
         });
+        expect(handler.pendingRecordingConsents[mockConversationId]).toBe(recordingConsent);
       }
     );
 
@@ -706,7 +706,7 @@ describe('startSession', () => {
         recordingConsent: 'absent'
       });
     });
-    it('should omit recordingConsent entirely from initiateRtcSession options when not supplied', async () => {
+    it('should not hold a recordingConsent when none is supplied', async () => {
       (jwtDecode as jest.Mock).mockReturnValue({
         data: {
           jid: mockJid,
@@ -720,8 +720,22 @@ describe('startSession', () => {
         sessionType: SessionTypes.collaborateVideo
       });
 
-      const opts = (mockSdk._streamingConnection.webrtcSessions.initiateRtcSession as jest.Mock).mock.calls[0][0];
-      expect(Object.keys(opts)).not.toContain('recordingConsent');
+      expect(handler.pendingRecordingConsents).toEqual({});
+    });
+
+    it('should not keep the held recordingConsent when the join fails', async () => {
+      (jwtDecode as jest.Mock).mockReturnValue({
+        data: { jid: mockJid, conversationId: mockConversationId, sourceCommunicationId: mockSourceCommunicationId }
+      });
+      (mockSdk._streamingConnection.webrtcSessions.initiateRtcSession as jest.Mock).mockRejectedValueOnce(new Error('join failed'));
+
+      await expect(handler.startSession({
+        jid: mockJid,
+        recordingConsent: 'consented',
+        sessionType: SessionTypes.collaborateVideo
+      })).rejects.toThrow('join failed');
+
+      expect(handler.pendingRecordingConsents).toEqual({});
     });
 
     it('should handle malformed JWT data', async () => {
@@ -951,6 +965,51 @@ describe('acceptSession', () => {
     expect(parentHandlerSpy).toHaveBeenCalled();
     expect(attachIncomingTrackToElementSpy).toHaveBeenCalledWith(incomingTrack, { videoElement: video, audioElement: audio });
     expect(session._outputAudioElement).toBe(audio);
+  });
+
+  describe('recording consent', () => {
+    beforeEach(() => {
+      mockSdk._config.defaults!.audioElement = document.createElement('audio');
+      mockSdk._config.defaults!.videoElement = document.createElement('video');
+      jest.spyOn(session.pc, 'getReceivers').mockReturnValue([{ track: {} }] as any);
+      jest.spyOn(handler as any, 'log').mockReturnValue(undefined);
+    });
+
+    it('should set the held consent on the session before accepting, then clear it', async () => {
+      handler.pendingRecordingConsents[session.conversationId] = 'declined';
+      let consentAtAccept: unknown;
+      parentHandlerSpy.mockImplementation(async (s: any) => { consentAtAccept = s.recordingConsent; return null; });
+
+      await handler.acceptSession(session, { conversationId: session.conversationId });
+
+      expect(consentAtAccept).toBe('declined');
+      expect(session.recordingConsent).toBe('declined');
+      expect(handler.pendingRecordingConsents[session.conversationId]).toBeUndefined();
+    });
+
+    it('should keep the held consent when the accept fails so a retry still sends it', async () => {
+      handler.pendingRecordingConsents[session.conversationId] = 'consented';
+      parentHandlerSpy.mockRejectedValue(new Error('accept failed'));
+
+      await expect(handler.acceptSession(session, { conversationId: session.conversationId })).rejects.toThrow('accept failed');
+
+      expect(handler.pendingRecordingConsents[session.conversationId]).toBe('consented');
+    });
+
+    it('should drop the held consent when the session terminates without being accepted', () => {
+      handler.pendingRecordingConsents[session.conversationId] = 'consented';
+      jest.spyOn(BaseSessionHandler.prototype, 'onSessionTerminated').mockReturnValue();
+
+      handler.onSessionTerminated(session, { condition: 'success' } as any);
+
+      expect(handler.pendingRecordingConsents[session.conversationId]).toBeUndefined();
+    });
+
+    it('should leave recordingConsent unset when none is held', async () => {
+      await handler.acceptSession(session, { conversationId: session.conversationId });
+
+      expect(session.recordingConsent).toBeUndefined();
+    });
   });
 
   it('should use provided stream and elements', async () => {

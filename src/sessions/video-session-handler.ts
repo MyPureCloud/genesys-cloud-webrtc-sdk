@@ -15,7 +15,8 @@ import {
   IStartVideoMeetingSessionParams,
   VideoMediaSession,
   MemberStatusMessage,
-  IConversationParticipantFromEvent
+  IConversationParticipantFromEvent,
+  RecordingConsent
 } from '../types/interfaces';
 import BaseSessionHandler from './base-session-handler';
 import { SessionTypes, SdkErrorTypes, CommunicationStates } from '../types/enums';
@@ -40,6 +41,11 @@ interface IJwtPayload {
 export class VideoSessionHandler extends BaseSessionHandler {
   requestedSessions: { [roomJid: string]: boolean } = {};
   requestedMeetingSessions: { [meetingId: string]: boolean } = {};
+  /**
+   * Recording consent supplied when a guest started the conference, held until the session
+   * is accepted (consent is sent on the session accept, not on the join).
+   */
+  pendingRecordingConsents: { [conversationId: string]: RecordingConsent } = {};
 
   sessionType = SessionTypes.collaborateVideo;
 
@@ -174,10 +180,12 @@ export class VideoSessionHandler extends BaseSessionHandler {
         conversationId: decodedJwt.data.conversationId,
         sourceCommunicationId: decodedJwt.data.sourceCommunicationId,
         mediaPurpose: SessionTypes.collaborateVideo,
-        sessionType: this.sessionType,
-        // omit entirely when not supplied so the stanza is unchanged
-        ...(startParams.recordingConsent != null && { recordingConsent: startParams.recordingConsent })
+        sessionType: this.sessionType
       };
+      // consent is not part of the join; hold it and send it with the session accept
+      if (startParams.recordingConsent != null) {
+        this.pendingRecordingConsents[decodedJwt.data.conversationId] = startParams.recordingConsent;
+      }
       this.log('info', 'starting video session with a jwt', { decodedJwt, opts });
       // stable message + top-level conversationId so webrtc-timeline-parser shows it on the timeline;
       // recordingConsent is the string 'absent' when the app didn't supply one
@@ -187,7 +195,13 @@ export class VideoSessionHandler extends BaseSessionHandler {
       });
 
       // Use the streaming-client to send upgradeMediaPresence stanza.
-      await this.sdk._streamingConnection.webrtcSessions.initiateRtcSession(opts);
+      try {
+        await this.sdk._streamingConnection.webrtcSessions.initiateRtcSession(opts);
+      } catch (err) {
+        // the join failed, so don't leave the consent for a later session on this conversation
+        delete this.pendingRecordingConsents[decodedJwt.data.conversationId];
+        throw err;
+      }
       return { conversationId: decodedJwt.data.conversationId };
     } else if (startParams.inviteeJid) {
       participant = { address: startParams.inviteeJid };
@@ -379,7 +393,18 @@ export class VideoSessionHandler extends BaseSessionHandler {
         });
       }
 
+      const recordingConsent = this.pendingRecordingConsents[session.conversationId];
+      if (recordingConsent != null) {
+        session.recordingConsent = recordingConsent;
+        this.log('info', 'sending video recording consent on session accept', {
+          conversationId: session.conversationId,
+          sessionId: session.id,
+          recordingConsent
+        });
+      }
       await super.acceptSession(session, params);
+      // sent, so it is not reused by a later session on the same conversation
+      delete this.pendingRecordingConsents[session.conversationId];
       await this.setInitialMuteStates(session);
     } catch (err) {
       // a failed accept must not report missing video
@@ -501,6 +526,7 @@ export class VideoSessionHandler extends BaseSessionHandler {
 
   onSessionTerminated (session: VideoMediaSession, reason: JingleReason): void {
     session._remoteVideoSessionEnded = true;
+    delete this.pendingRecordingConsents[session.conversationId];
     this.stopRemoteVideoWatch(session);
 
     // leave the element alone if the app has since reused it

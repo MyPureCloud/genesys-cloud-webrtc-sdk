@@ -925,8 +925,8 @@ export interface IStartSessionParams extends ISdkMediaDeviceIds {
 }
 
 /**
- * Customer's resolved recording consent decision. Forwarded unchanged to
- * streaming-client. Wire values are case-sensitive.
+ * Customer's resolved recording consent decision. Set on the session and sent
+ * with the session accept by streaming-client. Wire values are case-sensitive.
  */
 export type RecordingConsent = 'consented' | 'declined' | 'notCollected' | 'recordingNotAllowed';
 
@@ -934,7 +934,7 @@ export interface IStartVideoSessionParams extends IStartSessionParams {
   jid: string;
   /** userJid to be used when inviting a user to a conference */
   inviteeJid?: string;
-  /** resolved recording consent; sent on the guest (JWT) video join. Omit to send nothing. */
+  /** resolved recording consent; sent on the guest (JWT) session accept. Omit to send nothing. */
   recordingConsent?: RecordingConsent;
 }
 

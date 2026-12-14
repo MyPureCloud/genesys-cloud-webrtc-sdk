@@ -393,8 +393,8 @@ export class GenesysCloudWebrtcSdk extends (EventEmitter as { new(): StrictEvent
    *  starting a new conference but must adhere to the format:
    *  <lowercase string>@conference.<lowercase string>
    * @param inviteeJid jid of a user to invite to this conference.
-   * @param recordingConsent optional resolved recording consent, forwarded unchanged
-   *  on the JWT (guest) video join.
+   * @param recordingConsent optional resolved recording consent, sent with the
+   *  session accept for the JWT (guest) video session.
    *
    * @returns a promise with an object with the newly created `conversationId`
    */
