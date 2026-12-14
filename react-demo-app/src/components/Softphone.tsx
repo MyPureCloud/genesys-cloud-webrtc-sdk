@@ -8,6 +8,7 @@ import ActiveConversationsTable from "./ActiveConversationsTable";
 import HandledPendingSessionsTable from "./HandledPendingSessionsTable";
 import StationDetails from "./StationDetails";
 import AudioProcessor from "./AudioProcessor";
+import KrispPanel from "../krisp-poc/KrispPanel";
 import { useSelector } from "react-redux";
 import { RootState } from '../types/store';
 
@@ -70,6 +71,7 @@ export default function Softphone() {
             ></GuxToggle>
           </Card>
           {hasLocalAudioProcessor && <AudioProcessor></AudioProcessor>}
+          {hasLocalAudioProcessor && <KrispPanel></KrispPanel>}
           <StationDetails></StationDetails>
           <HandledPendingSessionsTable></HandledPendingSessionsTable>
           <PendingSessionsTable></PendingSessionsTable>

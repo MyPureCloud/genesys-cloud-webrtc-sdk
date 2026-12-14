@@ -28,3 +28,5 @@ iris.lic
 iris.key
 src/assets/iris.*
 src/audioProcessor.local.ts
+# Krisp POC (STREAM-2965): Krisp's licensed SDK, see src/krisp-poc/README.md
+public/krisp
